@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { assistantContext, suggestNextStep } from './coordination.mjs';
 
 const demo = {
   reference: 'DEMO-001',
@@ -14,6 +15,9 @@ const demo = {
   findings: [],
   approval: null,
   invoice: null,
+  activity: [],
+  holdUps: [],
+  updates: [],
 };
 
 export const testUsers = {
@@ -43,6 +47,17 @@ function dataUrlType(type, data) {
   if (type === 'image/png') return data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   if (type === 'image/jpeg') return data[0] === 255 && data[1] === 216 && data[2] === 255;
   return type === 'image/webp' && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP';
+}
+
+const actionLabels = {
+  quote: 'Quote draft saved', book: 'Inspection booking saved', acknowledge: 'Written reply recorded',
+  finding: 'Finding captured', notify: 'Red-finding conversation recorded', submit: 'Report submitted for review',
+  approve: 'Human review approved', invoice: 'Unsent invoice draft saved', reset: 'Fictional job reset',
+};
+
+function record(job, user, label, at, detail) {
+  job.activity ??= [];
+  job.activity.push({ id: randomUUID(), label, at, by: user.label, detail });
 }
 
 export function openTestingStore(path = ':memory:') {
@@ -93,7 +108,7 @@ export function openTestingStore(path = ':memory:') {
   function change(user, reference, action, values) {
     const now = new Date().toISOString();
     return update(user, reference, job => {
-      if (['quote', 'book', 'acknowledge', 'approve', 'invoice', 'reset'].includes(action)) {
+      if (['quote', 'book', 'acknowledge', 'approve', 'invoice', 'reset', 'simulate-update'].includes(action)) {
         requireRule(user.reviewer, 'Only the Rackwise reviewer can do this.', 403);
       }
 
@@ -134,7 +149,8 @@ export function openTestingStore(path = ':memory:') {
           requireRule(job.stage === 'booked', 'Notifications are recorded before review.');
           const finding = job.findings.find(item => item.id === values.finding);
           requireRule(finding?.risk === 'red', 'A red finding is required.', 400);
-          finding.notice ??= { recordedAt: now, followUp: `Draft only: Rackwise discussed the red finding at ${finding.location} with ${job.contact}.` };
+          if (finding.notice) return;
+          finding.notice = { recordedAt: now, followUp: `Draft only: Rackwise discussed the red finding at ${finding.location} with ${job.contact}.` };
           break;
         }
         case 'submit':
@@ -149,18 +165,52 @@ export function openTestingStore(path = ':memory:') {
           job.stage = 'approved';
           break;
         case 'invoice':
-          if (job.invoice) break;
+          if (job.invoice) return;
           requireRule(job.stage === 'approved', 'A human must approve the report before drafting an invoice.');
           job.invoice = { id: 'TEST-INV-001', quoteId: job.quote.id, amountCents: job.quote.amountCents, state: 'DRAFT', sent: false, simulated: true };
           job.stage = 'invoiced';
           break;
+        case 'hold': {
+          const note = requiredText(values.note, 'the reason for the hold-up', 240);
+          job.holdUps ??= [];
+          job.holdUps.push({ id: randomUUID(), note, openedAt: now, by: user.label, resolvedAt: null });
+          return record(job, user, 'Hold-up recorded', now, note);
+        }
+        case 'resolve-hold': {
+          const hold = job.holdUps?.find(item => item.id === values.id);
+          requireRule(hold, 'Hold-up not found.', 404);
+          if (hold.resolvedAt) return;
+          hold.resolvedAt = now;
+          return record(job, user, 'Hold-up resolved', now, hold.note);
+        }
+        case 'draft-update': {
+          requireRule(['Slack', 'Outlook'].includes(values.channel), 'Choose Slack or Outlook.', 400);
+          const message = requiredText(values.message, 'an internal update', 800);
+          job.updates ??= [];
+          if (job.updates.some(item => item.channel === values.channel && item.message === message && !item.receipt)) return;
+          job.updates.push({ id: randomUUID(), channel: values.channel, message, createdAt: now, receipt: null });
+          return record(job, user, `${values.channel} update drafted`, now);
+        }
+        case 'simulate-update': {
+          const draft = job.updates?.find(item => item.id === values.id);
+          requireRule(draft, 'Update not found.', 404);
+          if (draft.receipt) return;
+          draft.receipt = {
+            id: `TEST-${draft.id}`, at: now, result: draft.channel === 'Slack' ? 'Simulated Slack post' : 'Simulated unsent Outlook draft',
+          };
+          return record(job, user, draft.receipt.result, now);
+        }
+        case 'local-assistant':
+          job.assistant = { text: suggestNextStep(assistantContext(job)), source: 'Local test guidance', at: now };
+          return record(job, user, 'Local handoff suggestion prepared', now);
         case 'reset':
           db.prepare('DELETE FROM photos WHERE job = ?').run(reference);
-          Object.assign(job, structuredClone(demo));
+          Object.assign(job, structuredClone(demo), { assistant: null, floorPlan: null });
           break;
         default:
           throw new WorkflowError(404, 'Action not found.');
       }
+      record(job, user, actionLabels[action], now);
     });
   }
 
@@ -174,11 +224,22 @@ export function openTestingStore(path = ':memory:') {
       const id = randomUUID();
       insertPhoto.run(id, reference, type, data);
       finding.photo = id;
+      record(job, user, 'Finding photo saved', new Date().toISOString(), finding.location);
+    });
+  }
+
+  function saveModelSuggestion(user, reference, priorEvent, text) {
+    return update(user, reference, job => {
+      requireRule(user.reviewer, 'Only the Rackwise reviewer can request a model draft.', 403);
+      requireRule(job.activity?.at(-1)?.id === priorEvent, 'The job changed. Check the updates before requesting another draft.');
+      const now = new Date().toISOString();
+      job.assistant = { text, source: 'BYOK AI draft', at: now };
+      record(job, user, 'AI handoff draft prepared', now);
     });
   }
 
   return {
-    get, change, attach,
+    get, change, attach, saveModelSuggestion,
     photo: (user, id) => findPhoto.get(id, user.org, Number(user.reviewer), user.id),
     close: () => db.close(),
   };

@@ -51,10 +51,11 @@
             <form id="workflow-form" hidden><div id="workflow-fields" class="form-fields"></div><button id="save-action" class="primary" type="submit">Save</button></form>
             <button id="submit-report" class="primary" type="button" hidden>Submit report for review</button>
             <button id="reset" class="secondary" type="button" hidden>Reset test</button>
-            <p class="note">Changes save to Lucas on this computer. Outlook, Xero and customer messages are simulated.</p>
+            <p class="note">Changes save locally. Slack, Outlook and Xero actions use fictional data and simulated receipts.</p>
           </article>
         </div>
         <div id="job-detail" aria-label="Job evidence and drafts"></div>
+        <div id="job-coordination" aria-label="Internal job coordination"></div>
         </div>
       </section>
 
@@ -65,7 +66,13 @@
           <p id="provider-status" class="tag" role="status">Loading…</p>
           <p>Phill can set the key in the local server configuration and restart Lucas. Keep the key out of email, tickets and screenshots.</p>
           <button class="primary" id="verify-provider" type="button" disabled>Verify connection</button>
-          <p class="note">Verification asks Anthropic which models are available. This prototype has no AI generation action.</p>
+          <p class="note">Verification lists available models. Requesting a BYOK handoff draft from the test job uses only fictional workflow status and counts and can incur provider usage.</p>
+        </article>
+        <article class="card narrow">
+          <h2>Composio test catalog</h2>
+          <p>Check tool metadata with a Rackwise test key. Messages, email drafts, appointments and invoices stay simulated.</p>
+          <button class="secondary" id="composio-check" type="button">Check Composio catalog</button>
+          <p id="composio-result" role="status"></p>
         </article>
       </section>
 

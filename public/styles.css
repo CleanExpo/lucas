@@ -111,3 +111,11 @@ textarea { margin-top: .65rem; width: 100%; padding: .65rem; border: 1px solid v
   .report-card { border: 0; }
   .finding-row { break-inside: avoid; }
 }
+#job-coordination { display: grid; gap: 1rem; margin-top: 1rem; }
+#job-coordination .secondary + .secondary { margin-left: .5rem; }
+.coordination-item { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid #dfe9e1; overflow-wrap: anywhere; }
+.activity-list { margin: 0; padding-left: 1.3rem; }
+.activity-list li { margin: .8rem 0; overflow-wrap: anywhere; }
+.activity-list li p:empty { display: none; }
+.activity-list time, .activity-list time + span { display: inline-block; font-size: .85rem; }
+@media print { #job-coordination { display: none; } }

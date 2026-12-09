@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const stages = [['enquiry', 'Enquiry'], ['quoted', 'Quote draft'], ['booked', 'Inspection'],
   ['review', 'Report review'], ['approved', 'Approved report'], ['invoiced', 'Unsent invoice draft']];
 const money = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
-const dateTime = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Australia/Brisbane' });
+const dateTime = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Australia/Brisbane' });
 let job;
 let user;
 let action;
@@ -137,6 +137,67 @@ function renderDetails() {
   $('job-detail').replaceChildren(...cards);
 }
 
+function coordinationForm(fields, label, submit) {
+  const form = el('form');
+  const inputs = el('div', null, 'form-fields');
+  inputs.append(...fields);
+  const saveButton = el('button', label, 'secondary');
+  saveButton.type = 'submit';
+  form.append(inputs, saveButton);
+  form.onsubmit = event => {
+    event.preventDefault();
+    submit(Object.fromEntries(new FormData(form)));
+  };
+  return form;
+}
+
+function renderCoordination() {
+  const activity = card('Activity timeline', 'Job events are timestamped in Brisbane time.');
+  const events = el('ol', null, 'activity-list');
+  for (const item of (job.activity ?? []).slice().reverse()) {
+    const entry = el('li');
+    const stamp = el('time', formatTime(item.at));
+    stamp.dateTime = item.at;
+    entry.append(el('strong', item.label), el('p', item.detail), stamp, el('span', ` · ${item.by}`));
+    events.append(entry);
+  }
+  activity.append(events);
+
+  const holdUps = card('Hold-ups', 'Record the reason when work is waiting. Resolve it when work can resume.');
+  holdUps.append(coordinationForm([field('note', 'Reason for hold-up', 'text')], 'Record hold-up', values => saveAction('hold', values)));
+  for (const hold of (job.holdUps ?? []).filter(item => !item.resolvedAt)) {
+    const item = el('div', null, 'coordination-item');
+    item.append(el('p', `${hold.note} · Open since ${formatTime(hold.openedAt)}`),
+      button('Resolve hold-up', () => saveAction('resolve-hold', { id: hold.id })));
+    holdUps.append(item);
+  }
+
+  const assistant = card('Handoff assistant', 'Review the suggested next step. The assistant cannot approve work or send updates.');
+  assistant.append(button('Suggest next step', () => saveAction('local-assistant')));
+  if (user.reviewer) assistant.append(button('Request BYOK draft', () => saveAction('model-assistant')));
+  if (job.assistant) assistant.append(el('p', job.assistant.text),
+    el('p', `${job.assistant.source} · ${formatTime(job.assistant.at)}`, 'note'));
+
+  const updates = card('Slack and email updates', 'Draft an internal update, then review the simulated delivery record. The Outlook draft stays unsent.');
+  const channel = el('label', 'Update channel');
+  const channelSelect = el('select');
+  channelSelect.name = 'channel';
+  for (const name of ['Slack', 'Outlook']) channelSelect.add(new Option(name));
+  channel.append(channelSelect);
+  updates.append(coordinationForm([channel, field('message', 'Internal update', 'textarea', job.assistant?.text)],
+    'Save update draft', values => saveAction('draft-update', values)));
+  for (const draft of (job.updates ?? []).slice().reverse()) {
+    const item = el('div', null, 'coordination-item');
+    item.append(el('h3', `${draft.channel} draft`), el('p', draft.message),
+      el('p', `Saved ${formatTime(draft.createdAt)}`, 'note'));
+    if (draft.receipt) item.append(el('p', `${draft.receipt.result} · ${formatTime(draft.receipt.at)}`));
+    else if (user.reviewer) item.append(button(draft.channel === 'Slack' ? 'Simulate Slack post' : 'Simulate Outlook draft',
+      () => saveAction('simulate-update', { id: draft.id })));
+    updates.append(item);
+  }
+  $('job-coordination').replaceChildren(holdUps, assistant, updates, activity);
+}
+
 function renderJob() {
   $('test-role').value = user?.id ?? '';
   $('job-workspace').hidden = !job;
@@ -145,6 +206,7 @@ function renderJob() {
     $('job-empty-title').textContent = user ? 'No inspections available' : 'Choose a test role to begin';
     $('job-empty-description').textContent = user ? 'This fictional business cannot access the Rackwise test job or its photos.' : 'Select Rackwise reviewer to start the inspection test.';
     $('job-detail').replaceChildren();
+    $('job-coordination').replaceChildren();
     return;
   }
   for (const name of ['reference', 'title', 'customer', 'site', 'contact']) $(`job-${name}`).textContent = job[name];
@@ -158,6 +220,7 @@ function renderJob() {
   $('reset').hidden = !user.reviewer || job.stage === 'enquiry';
   renderAction();
   renderDetails();
+  renderCoordination();
 }
 
 async function post(path, body, contentType) {
@@ -219,6 +282,19 @@ export function initialiseWorkflow(initialJob, initialUser) {
   renderJob();
   $('test-role').disabled = false;
   $('test-role').onchange = event => save(() => post('/api/testing/role', { role: event.target.value }));
+  $('composio-check').onclick = async () => {
+    const result = $('composio-result');
+    $('composio-check').disabled = true;
+    result.textContent = 'Checking catalog…';
+    try {
+      const check = await post('/api/testing/composio', {});
+      result.textContent = [check.message, ...check.tools.map(tool => `${tool.name}: ${tool.status}`)].join(' ');
+    } catch (error) {
+      result.textContent = error.message;
+    } finally {
+      $('composio-check').disabled = false;
+    }
+  };
   $('workflow-form').onsubmit = event => {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));

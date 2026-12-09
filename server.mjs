@@ -3,6 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { openTestingStore, testUsers, WorkflowError } from './testing-store.mjs';
+import { assistantContext, checkComposioCatalog, draftWithModel } from './coordination.mjs';
 
 const read = path => readFile(new URL(path, import.meta.url));
 const project = JSON.parse(await read('./project.json'));
@@ -38,11 +39,12 @@ async function requestJson(req) {
   throw new WorkflowError(400, 'Enter valid test data.');
 }
 
-export function createLucasServer({ apiKey, request = globalThis.fetch, databasePath } = {}) {
+export function createLucasServer({ apiKey, composioKey, request = globalThis.fetch, databasePath } = {}) {
   const store = openTestingStore(databasePath);
   const roleSecret = randomBytes(32);
   let providerStatus = apiKey ? 'Ready to verify' : 'Key required';
   let checkingProvider = false;
+  let generating = false;
 
   const signRole = role => createHmac('sha256', roleSecret).update(role).digest('hex');
   const currentUser = req => {
@@ -121,6 +123,14 @@ export function createLucasServer({ apiKey, request = globalThis.fetch, database
         }
         if (!user) return json(401, { error: 'Choose a local test role to continue.' });
 
+        if (req.method === 'POST' && req.url === '/api/testing/composio') {
+          if (!workflowIntent || !user.reviewer) return json(403, { error: 'Choose the Rackwise reviewer to check Composio.' });
+          if (!store.get(user)) return json(404, { error: 'Job not found.' });
+          if (!composioKey) return json(200, { message: 'Rackwise test key required. No provider request was made.', tools: [] });
+          const tools = await checkComposioCatalog(composioKey, request);
+          return json(200, { message: 'Catalog check only. Sandbox connections still need testing.', tools });
+        }
+
         const photoRequest = /^\/api\/photos\/([a-f0-9-]+)$/.exec(req.url);
         if (req.method === 'GET' && photoRequest) {
           const photo = store.photo(user, photoRequest[1]);
@@ -139,6 +149,23 @@ export function createLucasServer({ apiKey, request = globalThis.fetch, database
         if (req.method !== 'POST' || !workflowIntent) return json(403, { error: 'Open Lucas to change a test job.' });
         if (section === 'actions') {
           const values = await requestJson(req);
+          if (values.action === 'model-assistant') {
+            const job = store.get(user, reference);
+            if (!job) return json(404, { error: 'Job not found.' });
+            if (!user.reviewer) return json(403, { error: 'Choose the Rackwise reviewer to request a model draft.' });
+            if (!apiKey || providerStatus !== 'Verified') return json(409, { error: 'Verify the Rackwise AI key in AI connection first.' });
+            if (generating) return json(409, { error: 'An assistant draft is already running.' });
+            generating = true;
+            try {
+              const draft = await draftWithModel(assistantContext(job), apiKey, request);
+              return json(200, { job: store.saveModelSuggestion(user, reference, job.activity?.at(-1)?.id, draft) });
+            } catch (error) {
+              if (error instanceof WorkflowError) throw error;
+              return json(502, { error: 'The model draft could not be prepared. Local test guidance is still available.' });
+            } finally {
+              generating = false;
+            }
+          }
           return json(200, { job: store.change(user, reference, values.action, values) });
         }
         if (finding) {
@@ -170,12 +197,13 @@ export function createLucasServer({ apiKey, request = globalThis.fetch, database
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const port = Number(process.env.LUCAS_PORT ?? 4319);
+  const port = Number(process.env.LUCAS_PORT ?? 4320);
   const apiKey = process.env.LUCAS_ANTHROPIC_API_KEY?.trim();
+  const composioKey = process.env.LUCAS_COMPOSIO_TEST_KEY?.trim();
   const localData = new URL('./.local/', import.meta.url);
   await mkdir(localData, { recursive: true });
-  const databasePath = fileURLToPath(new URL('testing.sqlite', localData));
-  createLucasServer({ apiKey, databasePath }).listen(port, '127.0.0.1', () => {
+  const databasePath = fileURLToPath(new URL('stage-one.sqlite', localData));
+  createLucasServer({ apiKey, composioKey, databasePath }).listen(port, '127.0.0.1', () => {
     console.log(`Lucas testing: http://127.0.0.1:${port}`);
   });
 }
