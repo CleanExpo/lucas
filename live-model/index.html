@@ -60,7 +60,7 @@ textarea{min-height:80px;resize:vertical}
 </style>
 <main><section id="view" aria-live="polite"></section>
 <aside>
-<div class="card"><h2>Mario's changes</h2>
+<div class="card"><h2>Owner's changes</h2>
 <p class="sub">Say or type what you'd change. Each one is saved with the time and the screen you were on.</p>
 <label for="wishText">What would you change?</label>
 <textarea id="wishText" placeholder="e.g. Show bay numbers the way we label them on site"></textarea>
@@ -88,7 +88,7 @@ const money=n=>"$"+n.toLocaleString("en-AU");
 function nav(){$("nav").innerHTML=views.map(([k,l])=>`<button data-v="${k}" aria-pressed="${S.view===k}">${l}</button>`).join("");
  $("flow").innerHTML=pipe.map(([l,n])=>`<div>${l}<b>${n}</b></div>`).join("")}
 function owner(){const reds=sites.reduce((a,s)=>a+count(s).R,0),amb=sites.reduce((a,s)=>a+count(s).A,0),owed=invoices.filter(i=>!i[3].startsWith("Paid")).reduce((a,i)=>a+i[2],0);
- return `<h1>Good morning, Mario</h1><p class="sub">Three sites on the books. ${reds} red parts need a call today.</p>
+ return `<h1>Good morning</h1><p class="sub">Three sites on the books. ${reds} red parts need a call today.</p>
  <div class="kpis"><div class="kpi"><span>Red parts open</span><b style="color:var(--r)">${reds}</b></div><div class="kpi"><span>Amber parts open</span><b style="color:var(--a)">${amb}</b></div><div class="kpi"><span>Money owed</span><b>${money(owed)}</b></div><div class="kpi"><span>Next inspection</span><b style="font-size:20px">${sites[0].due}</b></div></div>
  <div class="card"><h2>Sites</h2>${sites.map((s,i)=>{const c=count(s);return `<div class="row"><div><b>${esc(s.n)}</b><div class="sub">${esc(s.w)} · next visit ${s.due}</div></div><div style="display:flex;gap:10px;align-items:center">${bar(c)}<span class="pill G">${c.G}</span><span class="pill A">${c.A}</span><span class="pill R">${c.R}</span><button data-go="${i}">Inspect</button></div></div>`}).join("")}</div>`}
 function inspect(){const s=sites[S.site],bays=s.runs.flatMap(r=>r.bays.map(b=>({...b,run:r.n}))),b=bays[S.bay]||bays[0],c=S.comp!=null?b.c[S.comp]:null,key=`${S.site}-${S.bay}-${S.comp}`;
@@ -98,7 +98,7 @@ function inspect(){const s=sites[S.site],bays=s.runs.flatMap(r=>r.bays.map(b=>({
  <h2 style="margin-top:16px">Bay ${b.n} parts</h2><div class="grid">${b.c.map((p,i)=>`<button class="comp ${S.comp===i?"sel":""}" data-c="${i}"><b>${esc(p[0])}</b><span class="pill ${p[1]}">${{G:"Green",A:"Amber",R:"Red"}[p[1]]}</span></button>`).join("")}</div>
  ${c?`<div style="margin-top:18px"><h2>${esc(c[0])}</h2><div class="rate">${["G","A","R"].map(k=>`<button class="${k} ${c[1]===k?"on":""}" data-r="${k}">${{G:"Green",A:"Amber",R:"Red"}[k]}</button>`).join("")}</div>
  <p class="sub">Action: ${fix[c[1]]}</p><label for="ph">Photo of the damage</label><input id="ph" type="file" accept="image/*">${S.photos[key]?`<img class="ph" alt="Photo of ${esc(c[0])}" src="${S.photos[key]}">`:""}</div>`:""}</div>`}
-function report(){return `<div class="card rep"><p class="tag">Visual inspection report · sample</p><h1>Harbourline Logistics</h1><p class="sub">Eagle Farm QLD · inspected by J. Ruiz · reviewed by Mario Conde</p>
+function report(){return `<div class="card rep"><p class="tag">Visual inspection report · sample</p><h1>Harbourline Logistics</h1><p class="sub">Eagle Farm QLD · inspected by the inspector · reviewed by the owner</p>
  <p>This is a visual inspection of pallet racking condition. It is not a structural engineering assessment or a load-capacity certification.</p>
  <table><thead><tr><th>Bay</th><th>Part</th><th>Rating</th><th>What to do</th></tr></thead><tbody>${sites[0].runs.flatMap(r=>r.bays.flatMap(b=>b.c.filter(p=>p[1]!=="G").map(p=>`<tr><td>${b.n}</td><td>${esc(p[0])}</td><td><span class="pill ${p[1]}">${{A:"Amber",R:"Red"}[p[1]]}</span></td><td>${fix[p[1]]}</td></tr>`))).join("")}</tbody></table>
  <p class="sub" style="margin-top:12px">Next routine inspection: Mon 22 Jun 2027 (6 months)</p></div>`}
