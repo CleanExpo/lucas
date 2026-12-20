@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lucas for RackVant</title>
+<meta name="claude:search" content="A clickable working model of Lucas, a racking inspection CRM, with fictional warehouse data. Switch between owner, inspector, report and invoice views, rate racking components green, amber or red with photos, and record requested changes in a notes box. Blue and white business software look, like a field service or inspection app.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f7,#0d1218);--card:light-dark(#fff,#151d26);--ink:light-dark(#111820,#e8edf3);--muted:light-dark(#586572,#9aa8b6);--line:light-dark(#d5dce3,#26323f);--blue:#214fe5;--blue2:light-dark(#e7edff,#1a2a55);--g:#1f8a4c;--a:#d98a00;--r:#cf2f2f;--gbg:light-dark(#e3f4ea,#12301f);--abg:light-dark(#fdf0d8,#3a2a08);--rbg:light-dark(#fbe3e3,#3d1414)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #efab20;outline-offset:2px}
+.pri{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#111820;color:#fff}
+.hd{max-width:1240px;margin:auto;padding:14px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px}.brand b{font-size:26px;font-weight:900;letter-spacing:-.6px}.brand span{font-size:13px;color:#aab6c4}
+.mark{width:30px;height:30px;border-radius:6px;background:var(--blue);display:grid;place-items:center;font-weight:900}
+nav{display:flex;flex-wrap:wrap;gap:6px}nav button{background:transparent;color:#cfd8e3;border-color:#2c3a4a}nav button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.flow{background:var(--blue);color:#fff}.fl{max-width:1240px;margin:auto;padding:10px 20px;display:flex;gap:6px;overflow-x:auto}
+.fl div{flex:none;font-size:13px;padding:6px 10px;border-radius:999px;background:#ffffff22}.fl div b{margin-left:6px}
+.note{max-width:1240px;margin:8px auto 0;padding:0 20px;font-size:13px;color:var(--muted)}
+</style>
+<header><div class="hd"><div class="brand"><div class="mark">L</div><div><b>Lucas</b><br><span>RackVant racking inspections</span></div></div>
+<nav id="nav" aria-label="Views"></nav></div></header>
+<div class="flow"><div class="fl" id="flow"></div></div>
+<p class="note">Working model with made-up warehouses and numbers. Nothing here is a real customer or a certified result.</p>
+
+<style>
+main{max-width:1240px;margin:auto;padding:16px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+h1{font-size:34px;line-height:1.05;letter-spacing:-1px;margin:0 0 6px}h2{font-size:20px;margin:0 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.kpi span{font-size:13px;color:var(--muted)}.kpi b{display:block;font-size:30px;letter-spacing:-1px}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px}
+.G{background:var(--gbg);color:var(--g)}.A{background:var(--abg);color:var(--a)}.R{background:var(--rbg);color:var(--r)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}.sub{font-size:14px;color:var(--muted)}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;width:160px;background:var(--line)}.bar i{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.comp{text-align:left;padding:12px;min-height:84px;border-width:2px}.comp b{display:block}.comp.sel{border-color:var(--blue)}
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.rate button{font-weight:700}
+.rate .on.G{border-color:var(--g)}.rate .on.A{border-color:var(--a)}.rate .on.R{border-color:var(--r)}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 6px}
+input[type=text],textarea,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+.ph{width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-top:8px}
+.rep{border-top:4px solid var(--blue)}.rep table{width:100%;border-collapse:collapse;font-size:14px}.rep td,.rep th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.wish li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.wish small{color:var(--muted)}
+.tag{font-size:12px;color:var(--muted)}
+</style>
+<main><section id="view" aria-live="polite"></section>
+<aside>
+<div class="card"><h2>Owner's changes</h2>
+<p class="sub">Say or type what you'd change. Each one is saved with the time and the screen you were on.</p>
+<label for="wishText">What would you change?</label>
+<textarea id="wishText" placeholder="e.g. Show bay numbers the way we label them on site"></textarea>
+<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="pri" id="addWish">Add change</button><button id="copyWish">Copy all</button></div>
+<p id="copyMsg" class="sub" role="status"></p>
+<ol class="wish" id="wishes" style="padding-left:18px"></ol></div>
+</aside></main>
+
+<script>
+{
+const views=[["owner","Owner"],["inspect","Inspector"],["report","Report"],["money","Invoices"]];
+const S={view:"owner",site:0,bay:0,comp:null,wishes:[],photos:{}};
+const sites=[
+ {n:"Harbourline Logistics",w:"Eagle Farm QLD",due:"Mon 22 Dec",runs:[{n:"Run A",bays:[{n:"A-01",c:[["Upright left","G"],["Upright right","A"],["Beam level 1","G"],["Beam level 2","G"],["Base plate","R"],["Safety lock","G"]]},{n:"A-02",c:[["Upright left","G"],["Upright right","G"],["Beam level 1","A"],["Beam level 2","G"],["Base plate","G"],["Safety lock","A"]]}]}]},
+ {n:"Southgate Cold Store",w:"Wacol QLD",due:"Wed 7 Jan",runs:[{n:"Run C",bays:[{n:"C-11",c:[["Upright left","G"],["Upright right","G"],["Beam level 1","G"],["Brace","A"],["Base plate","G"],["Safety lock","G"]]}]}]},
+ {n:"Tasman Retail DC",w:"Yatala QLD",due:"Fri 16 Jan",runs:[{n:"Run F",bays:[{n:"F-04",c:[["Upright left","R"],["Upright right","G"],["Beam level 1","G"],["Beam level 2","A"],["Base plate","G"],["Safety lock","G"]]}]}]}];
+const fix={G:"No action",A:"Fix within 4 weeks, keep using with care",R:"Unload and isolate now, replace before use"};
+const pipe=[["Enquiry",4],["Quote",3],["Accepted",2],["Booked",3],["Inspected",2],["Reviewed",1],["Invoiced",5],["Re-inspect",6]];
+const invoices=[["INV-1042","Harbourline Logistics",1980,"Overdue 9 days"],["INV-1043","Southgate Cold Store",1240,"Due 28 Dec"],["INV-1044","Tasman Retail DC",2650,"Paid 15 Dec"]];
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const all=s=>s.runs.flatMap(r=>r.bays.flatMap(b=>b.c));
+const count=s=>{const c={G:0,A:0,R:0};all(s).forEach(x=>c[x[1]]++);return c};
+const bar=c=>{const t=c.G+c.A+c.R;return `<div class="bar" aria-hidden="true">${["G","A","R"].map(k=>`<i style="width:${c[k]/t*100}%;background:var(--${k.toLowerCase()})"></i>`).join("")}</div>`};
+const money=n=>"$"+n.toLocaleString("en-AU");
+function nav(){$("nav").innerHTML=views.map(([k,l])=>`<button data-v="${k}" aria-pressed="${S.view===k}">${l}</button>`).join("");
+ $("flow").innerHTML=pipe.map(([l,n])=>`<div>${l}<b>${n}</b></div>`).join("")}
+function owner(){const reds=sites.reduce((a,s)=>a+count(s).R,0),amb=sites.reduce((a,s)=>a+count(s).A,0),owed=invoices.filter(i=>!i[3].startsWith("Paid")).reduce((a,i)=>a+i[2],0);
+ return `<h1>Good morning</h1><p class="sub">Three sites on the books. ${reds} red parts need a call today.</p>
+ <div class="kpis"><div class="kpi"><span>Red parts open</span><b style="color:var(--r)">${reds}</b></div><div class="kpi"><span>Amber parts open</span><b style="color:var(--a)">${amb}</b></div><div class="kpi"><span>Money owed</span><b>${money(owed)}</b></div><div class="kpi"><span>Next inspection</span><b style="font-size:20px">${sites[0].due}</b></div></div>
+ <div class="card"><h2>Sites</h2>${sites.map((s,i)=>{const c=count(s);return `<div class="row"><div><b>${esc(s.n)}</b><div class="sub">${esc(s.w)} · next visit ${s.due}</div></div><div style="display:flex;gap:10px;align-items:center">${bar(c)}<span class="pill G">${c.G}</span><span class="pill A">${c.A}</span><span class="pill R">${c.R}</span><button data-go="${i}">Inspect</button></div></div>`}).join("")}</div>`}
+function inspect(){const s=sites[S.site],bays=s.runs.flatMap(r=>r.bays.map(b=>({...b,run:r.n}))),b=bays[S.bay]||bays[0],c=S.comp!=null?b.c[S.comp]:null,key=`${S.site}-${S.bay}-${S.comp}`;
+ return `<h1>${esc(s.n)}</h1><p class="sub">${esc(s.w)} · tap a part, then rate it</p>
+ <div class="card"><label for="siteSel">Site</label><select id="siteSel">${sites.map((x,i)=>`<option value="${i}" ${i===S.site?"selected":""}>${esc(x.n)}</option>`).join("")}</select>
+ <label for="baySel">Bay</label><select id="baySel">${bays.map((x,i)=>`<option value="${i}" ${i===S.bay?"selected":""}>${x.run} · bay ${x.n}</option>`).join("")}</select>
+ <h2 style="margin-top:16px">Bay ${b.n} parts</h2><div class="grid">${b.c.map((p,i)=>`<button class="comp ${S.comp===i?"sel":""}" data-c="${i}"><b>${esc(p[0])}</b><span class="pill ${p[1]}">${{G:"Green",A:"Amber",R:"Red"}[p[1]]}</span></button>`).join("")}</div>
+ ${c?`<div style="margin-top:18px"><h2>${esc(c[0])}</h2><div class="rate">${["G","A","R"].map(k=>`<button class="${k} ${c[1]===k?"on":""}" data-r="${k}">${{G:"Green",A:"Amber",R:"Red"}[k]}</button>`).join("")}</div>
+ <p class="sub">Action: ${fix[c[1]]}</p><label for="ph">Photo of the damage</label><input id="ph" type="file" accept="image/*">${S.photos[key]?`<img class="ph" alt="Photo of ${esc(c[0])}" src="${S.photos[key]}">`:""}</div>`:""}</div>`}
+function report(){return `<div class="card rep"><p class="tag">Visual inspection report · sample</p><h1>Harbourline Logistics</h1><p class="sub">Eagle Farm QLD · inspected by the inspector · reviewed by the owner</p>
+ <p>This is a visual inspection of pallet racking condition. It is not a structural engineering assessment or a load-capacity certification.</p>
+ <table><thead><tr><th>Bay</th><th>Part</th><th>Rating</th><th>What to do</th></tr></thead><tbody>${sites[0].runs.flatMap(r=>r.bays.flatMap(b=>b.c.filter(p=>p[1]!=="G").map(p=>`<tr><td>${b.n}</td><td>${esc(p[0])}</td><td><span class="pill ${p[1]}">${{A:"Amber",R:"Red"}[p[1]]}</span></td><td>${fix[p[1]]}</td></tr>`))).join("")}</tbody></table>
+ <p class="sub" style="margin-top:12px">Next routine inspection: Mon 22 Jun 2027 (6 months)</p></div>`}
+function moneyV(){return `<h1>Invoices</h1><div class="card">${invoices.map(i=>`<div class="row"><div><b>${i[0]}</b><div class="sub">${esc(i[1])}</div></div><div style="display:flex;gap:12px;align-items:center"><b>${money(i[2])}</b><span class="pill ${i[3].startsWith("Paid")?"G":i[3].startsWith("Overdue")?"R":"A"}">${i[3]}</span></div></div>`).join("")}</div>
+ <div class="card" style="margin-top:14px"><h2>Re-inspections coming up</h2>${sites.map(s=>`<div class="row"><b>${esc(s.n)}</b><span class="sub">${s.due} · reminder sent 14 days before</span></div>`).join("")}</div>`}
+function wishes(){$("wishes").innerHTML=S.wishes.map(w=>`<li>${esc(w.t)}<br><small>${w.at} · ${w.v} screen</small></li>`).join("")}
+function render(){nav();$("view").innerHTML={owner,inspect,report,money:moneyV}[S.view]();wishes();window.claude?.hot?.snapshot?.(()=>S)}
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+ if(t.dataset.v){S.view=t.dataset.v;render()}
+ else if(t.dataset.go){S.site=+t.dataset.go;S.bay=0;S.comp=null;S.view="inspect";render()}
+ else if(t.dataset.c){S.comp=+t.dataset.c;render()}
+ else if(t.dataset.r){const s=sites[S.site],bays=s.runs.flatMap(r=>r.bays);bays[S.bay].c[S.comp][1]=t.dataset.r;render()}
+ else if(t.id==="addWish"){const v=$("wishText").value.trim();if(!v)return;S.wishes.unshift({t:v,v:views.find(x=>x[0]===S.view)[1],at:new Date().toLocaleTimeString("en-AU",{hour:"2-digit",minute:"2-digit"})});$("wishText").value="";render()}
+ else if(t.id==="copyWish"){navigator.clipboard?.writeText(S.wishes.map(w=>`- [${w.at}, ${w.v}] ${w.t}`).join("\n")).then(()=>$("copyMsg").textContent="Copied.",()=>$("copyMsg").textContent="Copy blocked here: select the list and copy it.")}});
+document.addEventListener("change",e=>{if(e.target.id==="siteSel"){S.site=+e.target.value;S.bay=0;S.comp=null;render()}
+ if(e.target.id==="baySel"){S.bay=+e.target.value;S.comp=null;render()}
+ if(e.target.id==="ph"&&e.target.files[0]){const r=new FileReader();r.onload=()=>{S.photos[`${S.site}-${S.bay}-${S.comp}`]=r.result;render()};r.readAsDataURL(e.target.files[0])}});
+addEventListener("claude:export",e=>e.detail.setRows("#wishes",S.wishes.map(w=>({Time:w.at,Screen:w.v,Change:w.t}))));
+const start=d=>{if(d&&d.view)Object.assign(S,d);render()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
